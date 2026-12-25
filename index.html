@@ -1,0 +1,99 @@
+﻿<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Runner · 이동 제어</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0c1016;color:#ecf1f7;font:14px/1.55 system-ui,sans-serif}
+main{display:grid;grid-template-columns:3fr 1fr;align-items:start}
+section,aside{min-width:0}
+aside{padding:18px;background:#151c26;min-height:100vh}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+header,footer{padding:12px 16px}
+h1,h2{margin:0;font-size:16px}
+h1{letter-spacing:2px;color:#78e8c4}
+button,select{font:inherit;color:inherit;background:#232e3d;border:1px solid #364458;border-radius:7px;padding:8px 12px;cursor:pointer;max-width:100%}
+button:hover{border-color:#80d9c4}
+button:disabled{opacity:.45;cursor:default}
+#ask{background:#75e5c0;color:#07291f;font-weight:bold;flex:1}
+#stop{color:#ff9999}
+#stage{position:relative;background:#05070b}
+video{display:block;width:100%;aspect-ratio:16/9;object-fit:contain}
+#box{position:absolute;outline:2px solid #75e5c0;pointer-events:none}
+#map{display:block;width:100%;background:#090e15;cursor:crosshair;margin:16px 0;border-radius:5px}
+p,small,footer,output{color:#a8b7ca}
+output{font-variant-numeric:tabular-nums}
+hr{border:0;border-top:1px solid #303a49;margin:20px 0}
+#status{color:#83e6c8}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:10px 0}
+.slots button{padding:6px 2px;color:#d6baff}
+#routes button{color:#ffcf81}
+#slots button:last-child{color:#73dcff}
+.slots button[aria-pressed=true]{border-color:#75e5c0;background:#29473f}
+.slots small{display:block;font-size:11px}
+#casts button{flex:1;padding:8px 3px}
+@media(max-width:850px){main{grid-template-columns:1fr}aside{min-height:auto}}
+</style>
+<main>
+<section>
+<header><h1>RUNNER</h1><div class="row"><select id="device" aria-label="영상 장치"><option value="">USB3 PLUS Video 자동 선택</option></select><button id="connect">영상 연결</button></div></header>
+<div id="stage"><video muted autoplay playsinline></video><div hidden id="box"></div></div>
+<footer><span id="feed">캡처보드 연결 대기</span><button id="crop" disabled>미니맵 영역 지정</button></footer>
+</section>
+<aside>
+<div class="row"><h2>미니맵</h2><button id="reset">초기화</button></div>
+<canvas id="map" width="512" height="264" aria-label="목적지 선택"></canvas>
+<p class="row"><span style="color:#ffe375">● 현재 위치</span><output id="position">—</output></p>
+<p class="row"><span style="color:#70dfff">＋ 목적지</span><output id="target">—</output></p>
+<h2>설치 위치</h2>
+<div id="slots" class="slots"></div>
+<small id="hint">슬롯을 누른 뒤 지도에서 위치를 찍으세요. 야누스는 1번부터 연속 지정할 수 있습니다.</small>
+<div class="row" id="casts">
+<button id="janus" disabled>야누스 3곳 · PgDn</button>
+<button id="fountain" disabled>파운틴 · End</button>
+</div>
+<output id="castStatus" role="status"></output>
+<p class="row"><strong>설치 남은 시간</strong><button id="readTimers">화면 확인</button></p>
+<div class="row"><span style="color:#d6baff">야누스 <b id="janusTime">미확인</b></span>
+<span style="color:#73dcff">파운틴 <b id="fountainTime">미확인</b></span></div>
+<small id="timerNote"></small>
+<hr>
+<div class="row"><h2>랜덤 이동</h2><button id="clearRoutes">위치 지우기</button></div>
+<div id="routes" class="slots"></div>
+<div class="row"><button id="patrol" disabled>랜덤 이동 · 5초 공격</button>
+<label><input type="number" id="laps" min="1" step="1" value="1" style="width:60px"> 바퀴</label>
+<button id="once" disabled>1회만</button></div>
+<small id="routePlan"></small><br>
+<small id="routeStatus" role="status">위치를 선택하고 미니맵을 클릭하세요.</small>
+<hr>
+<h2>키보드 제어</h2>
+<p class="row"><button id="serial">CH340 연결</button><select id="baud" aria-label="통신 속도"><option>57600</option><option>9600</option><option>115200</option></select></p>
+<div class="row"><button id="ask" disabled>AI 목적지 이동</button><button id="stop">정지 · Esc</button></div>
+<p><button id="go" disabled>같은 층 걷기</button></p>
+<output id="progress"></output>
+<p id="status" role="status">영상 연결 후 COM3을 선택하세요.</p>
+<hr>
+<h2>이동 실험</h2>
+<p class="row"><select id="action"><option value="walk">걷기</option><option value="doubleJump">더블점프</option><option value="upJump">윗점프</option><option value="lowUpJump">낮은 윗점프 (400ms)</option><option value="downJump">아래점프 (↓ + Alt)</option><option value="ropeConnect">로프 커넥트 (A)</option></select>
+<select id="direction"><option value="right">오른쪽</option><option value="left">왼쪽</option></select></p>
+<label><span id="timing">방향키 유지</span> <input type="number" id="ms" value="300" min="40" max="2000" style="width:70px"> ms</label>
+<p class="row"><button id="trial">한 번 실행</button><button id="series">3회 측정</button></p>
+<small id="schedule"></small>
+<pre id="results" style="overflow:auto;max-height:180px"></pre>
+<details><summary>Qwen3-VL 서버 설정</summary>
+<p><input id="endpoint" value="http://127.0.0.1:18081/v1/chat/completions" style="width:95%"></p>
+<input id="model" value="qwen3-vl" aria-label="모델 이름">
+</details>
+</aside>
+</main>
+<script src="tracker.js"></script>
+<script src="app.js"></script>
+<script src="movement.js"></script>
+<script src="navigation.js"></script>
+<script src="skills.js"></script>
+<script src="timers.js"></script>
+</html>
+
+
+
